@@ -91,14 +91,51 @@ def test_network_inputs_are_validated(test_client):
 
 
 def test_chat_session_token_elevates_assurance_in_production(test_client, monkeypatch):
+    """An MFA session token raises assurance but the eSIM flow still needs EID, OTP step-up, confirmation and approval."""
+    from src.core.confirmations import pending_actions
     from src.core.security import security_service
+    from src.tools.gateway import tool_gateway
+    from src.tools.notification_adapter import notification_adapter
 
     monkeypatch.setattr(settings, "environment", "production")
-    payload = {"subscriber_id": "SUB-773019", "message": "I need an eSIM profile QR code for my new phone."}
+    sub, sess = "SUB-773019", "hardening-esim-1"
+    base = {"subscriber_id": sub, "session_id": sess}
 
-    denied = test_client.post("/api/v1/chat/message", json=payload).json()
+    def say(message, **extra):
+        res = test_client.post("/api/v1/chat/message", json={**base, "message": message, **extra})
+        assert res.status_code == 200
+        return res.json()
+
+    # Without a token the request never reaches a provisioning result.
+    denied = test_client.post(
+        "/api/v1/chat/message",
+        json={"subscriber_id": sub, "session_id": "hardening-esim-denied", "message": "I need an eSIM profile QR code for my new phone."},
+    ).json()
     assert "SM-DP+" not in denied["final_response"]
 
-    token = security_service.generate_session_token("SUB-773019", "+1-415-555-0466", "authenticated_mfa")
-    granted = test_client.post("/api/v1/chat/message", json={**payload, "session_token": token}).json()
-    assert "SM-DP+" in granted["final_response"]
+    token = security_service.generate_session_token(sub, "+1-415-555-0466", "authenticated_mfa")
+
+    # Intermediate state 1: the device EID is required before anything else, even with a valid token.
+    first = say("I need an eSIM profile QR code for my new phone.", session_token=token)
+    assert "EID" in first["final_response"] and "SM-DP+" not in first["final_response"]
+
+    # Intermediate state 2: EID supplied -> OTP step-up required, still no profile.
+    second = say("My EID is EID-12345678901234", session_token=token)
+    assert second["requires_step_up"] and "SM-DP+" not in second["final_response"]
+    otp = notification_adapter.outbox(sub)[-1]["sandbox_visible"]["otp"]
+
+    # Intermediate state 3: OTP verified -> customer confirmation pending.
+    third = say(otp, session_token=token)
+    assert third["pending_action"] and "eSIM" in third["final_response"]
+    assert "SM-DP+" not in third["final_response"]
+
+    # Intermediate state 4: customer confirms -> human approval pending, still no profile.
+    fourth = say("yes", session_token=token)
+    assert "approval from a specialist" in fourth["final_response"]
+    assert "SM-DP+" not in fourth["final_response"]
+    awaiting = [a for a in pending_actions.awaiting_approval() if a.session_id == sess]
+    assert len(awaiting) == 1 and awaiting[0].tool == "esim.issue"
+
+    # Final outcome: only a human approval issues the profile.
+    done = tool_gateway.approve(awaiting[0].action_id, "operator-9")
+    assert done.ok and done.data["status"] == "PROFILE_ISSUED"

@@ -10,18 +10,28 @@ def test_api_health(test_client):
 
 
 def test_api_chat_message(test_client):
-    payload = {
-        "subscriber_id": "SUB-882194",
-        "message": "I was charged twice for my international roaming data in Frankfurt.",
-        "is_audio": False,
-    }
-    res = test_client.post("/api/v1/chat/message", json=payload)
-    assert res.status_code == 200
-    data = res.json()
+    """Billing dispute over the API: consent -> confirmation -> specialist case. No credit is ever applied."""
+    base = {"subscriber_id": "SUB-882194", "session_id": "api-billing-1", "is_audio": False}
+
+    first = test_client.post(
+        "/api/v1/chat/message",
+        json={**base, "message": "I was charged twice for my international roaming data in Frankfurt."},
+    )
+    assert first.status_code == 200
+    data = first.json()
     assert data["intent_detected"] == "BILLING_DISPUTE"
-    assert "credit of $30.00" in data["final_response"]
+    assert "permission" in data["final_response"]              # intermediate state: consent required
+    assert "credit of $30.00" not in data["final_response"]    # nothing is promised before consent
     assert data["guardrail_passed"] is True
     assert data["cloud_routing"]["provider"] in ["openstack_onprem", "gcp_vertex_ai"]
+
+    consent = test_client.post("/api/v1/chat/message", json={**base, "message": "I agree"}).json()
+    assert consent["pending_action"] and "Register a billing dispute" in consent["final_response"]  # confirmation required
+
+    done = test_client.post("/api/v1/chat/message", json={**base, "message": "yes"}).json()
+    assert "registered as case TCK-" in done["final_response"]  # final outcome: specialist review, not an instant credit
+    assert "No credit has been applied" in done["final_response"]
+    assert done["guardrail_passed"] is True
 
 
 def test_api_network_topology_and_alarms(test_client):
