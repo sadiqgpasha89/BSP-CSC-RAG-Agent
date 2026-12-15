@@ -114,7 +114,7 @@ CRM (`crm_adapter`), BSS/catalogue (`bss_adapter`, `catalog_adapter`), OSS/servi
 | SEC-9 | Prompt-injection / exfiltration / tool-abuse defence | done | `test_adversarial` |
 | SEC-10 | Server-side validation of tool args | done | |
 | SEC-11 | Policy engine decides; LLM proposes only | done | |
-| SEC-12 | Human approval for sensitive/high-impact | done | operator-only approve endpoint |
+| SEC-12 | Human approval for sensitive/high-impact | done | approve endpoint needs the `supervisor` role; approver is the authenticated principal; four-eyes on high-risk actions (`tests/security/test_operator_identity.py`); real IdP not connected, revocation is in process memory (`docs/OPERATOR_IDENTITY.md`) |
 | SEC-13 | Tamper-evident audit | done | hash chain verified; tamper test |
 | SEC-14 | Jurisdiction-configurable compliance | partial | policies configurable; legal review items listed in `docs/BRD.md` |
 | SEC-15 | Rate limiting at the gateway | not started | only OTP/payment-attempt limits exist |

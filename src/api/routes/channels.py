@@ -6,7 +6,8 @@ from typing import Any, Dict, Optional
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
 from fastapi.responses import PlainTextResponse
 
-from src.api.deps import authenticate_customer, require_operator
+from src.api.deps import authenticate_customer, require_permission
+from src.core.operators import P_CHANNEL_INTEGRATE
 from src.channels import OutboundMessage, format_reply, handle, parse_contact_centre, parse_voice, parse_whatsapp, verify_whatsapp_signature
 from src.core.config import settings
 from src.core.logging import get_logger
@@ -44,7 +45,7 @@ async def whatsapp_webhook(request: Request, x_hub_signature_256: Optional[str] 
 
 # The telephony and contact-centre integrations are trusted back ends (operator credential), and the customer they speak for must
 # still be signed in: the subscriber id in the payload is a claim, the signed session token is the proof.
-@router.post("/voice", response_model=OutboundMessage, dependencies=[Depends(require_operator)])
+@router.post("/voice", response_model=OutboundMessage, dependencies=[Depends(require_permission(P_CHANNEL_INTEGRATE))])
 def voice_turn(payload: Dict[str, Any]):
     try:
         msg = parse_voice(payload)
@@ -54,7 +55,7 @@ def voice_turn(payload: Dict[str, Any]):
         raise HTTPException(status_code=422, detail="subscriber_id and transcript are required")
 
 
-@router.post("/contact-centre", response_model=OutboundMessage, dependencies=[Depends(require_operator)])
+@router.post("/contact-centre", response_model=OutboundMessage, dependencies=[Depends(require_permission(P_CHANNEL_INTEGRATE))])
 def contact_centre_assist(payload: Dict[str, Any]):
     try:
         msg = parse_contact_centre(payload)

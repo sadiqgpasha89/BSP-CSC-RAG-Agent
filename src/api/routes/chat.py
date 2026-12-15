@@ -6,7 +6,8 @@ from fastapi import APIRouter, Depends, Header, HTTPException
 from pydantic import BaseModel, Field
 
 from src.api.ratelimit import limit_chat
-from src.api.deps import authenticate_customer, require_operator
+from src.api.deps import authenticate_customer, require_permission
+from src.core.operators import P_SUBSCRIBERS_READ
 from src.agents.supervisor import SubscriberNotFoundError, SupervisorExecutionResponse, supervisor_agent
 from src.core.config import settings
 from src.core.logging import get_logger
@@ -109,7 +110,7 @@ def human_messages(session_id: str, subscriber_id: str, after: float = 0.0, sess
     return {"handover_state": conv.handover_state, "messages": warm_handoff_manager.messages_for_session(session_id, after)}
 
 
-@router.get("/subscribers", dependencies=[Depends(require_operator)])
+@router.get("/subscribers", dependencies=[Depends(require_permission(P_SUBSCRIBERS_READ))])
 def list_subscribers():
     """Return mock enterprise subscribers for demonstration and testing (operator only: contains MSISDNs/CPNI)."""
     from src.data_engineering.synthetic_data_generator import data_generator

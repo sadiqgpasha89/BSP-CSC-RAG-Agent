@@ -3,7 +3,8 @@
 from typing import Dict, Any, List
 from fastapi import APIRouter, Depends
 
-from src.api.deps import require_operator
+from src.api.deps import require_permission
+from src.core.operators import P_MLOPS_OPERATE
 from src.mlops.drift_detector import drift_detector, DriftReport
 from src.mlops.self_healing import self_healing_engine
 from src.mlops.model_registry import model_registry
@@ -29,7 +30,7 @@ def run_drift_check():
     return report
 
 
-@router.post("/self-heal", dependencies=[Depends(require_operator)])
+@router.post("/self-heal", dependencies=[Depends(require_permission(P_MLOPS_OPERATE))])
 def trigger_self_healing():
     """Evaluate detected drift and trigger automated self-healing mitigation policies."""
     report = run_drift_check()

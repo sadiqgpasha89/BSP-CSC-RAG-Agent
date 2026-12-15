@@ -4,7 +4,8 @@ from typing import Dict, Any, Optional
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
-from src.api.deps import require_operator
+from src.api.deps import require_permission
+from src.core.operators import P_NETWORK_OPERATE
 from src.data_engineering.graph_rag_builder import graph_builder
 from src.data_engineering.synthetic_data_generator import data_generator
 from src.tools.oss_adapter import oss_adapter, OTDRTestResult
@@ -33,13 +34,13 @@ def get_active_alarms():
     return data_generator.load_network_alarms()
 
 
-@router.post("/otdr-test", response_model=OTDRTestResult, dependencies=[Depends(require_operator)])
+@router.post("/otdr-test", response_model=OTDRTestResult, dependencies=[Depends(require_permission(P_NETWORK_OPERATE))])
 def trigger_otdr_test(req: OTDRRequest):
     """Trigger simulated OTDR optical line pulse test."""
     return oss_adapter.run_otdr_fiber_test(olt_port=req.olt_port, subscriber_id=req.subscriber_id)
 
 
-@router.post("/core-reset", dependencies=[Depends(require_operator)])
+@router.post("/core-reset", dependencies=[Depends(require_permission(P_NETWORK_OPERATE))])
 def trigger_core_reset(req: CoreResetRequest):
     """Execute signaling soft reset on MSISDN in UDM/HSS core."""
     return oss_adapter.execute_core_soft_reset(msisdn=req.msisdn)

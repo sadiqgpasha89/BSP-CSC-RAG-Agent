@@ -36,7 +36,10 @@ class Settings(BaseSettings):
 
     # API hardening
     cors_allowed_origins: str = "http://localhost:8000,http://127.0.0.1:8000"
-    admin_api_key: Optional[str] = None  # Required (X-API-Key) for operator / state-changing endpoints outside development
+    admin_api_key: Optional[str] = None  # Break-glass credential (X-API-Key): narrow role, every use audited. Named operators use signed bearer tokens
+    operator_token_secret: Optional[str] = None   # signing key for operator tokens (defaults to a domain-separated derivation of SECRET_KEY)
+    break_glass_enabled: bool = True              # turn off once named operator tokens are in use
+    break_glass_expires_at: Optional[float] = None  # unix time after which the shared key stops working (rotate, then extend deliberately)
     max_message_chars: int = 2000
 
     # LLM phrasing layer (decisions never come from the model). "mock" = deterministic drafts unchanged.
