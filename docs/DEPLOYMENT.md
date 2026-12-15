@@ -51,7 +51,7 @@ Vercel could host a static front end later, with the API on Cloud Run, but that 
 
 ## What gets deployed
 
-The sandbox build: mock enterprise systems and demo subscribers with a sandbox PIN printed on the page. **It is not for real customers.** `deploy.sh` sets `ENVIRONMENT=staging`, which makes the app require `SECRET_KEY` and `ADMIN_API_KEY` and puts the operator endpoints (approvals, policy, audit, KPIs, handover queue) behind the `X-API-Key` header, so a public URL does not expose an open console. The customer page `/customer` works without the operator key.
+The sandbox build: mock enterprise systems and demo subscribers with a sandbox PIN printed on the page. **It is not for real customers.** `deploy.sh` sets `ENVIRONMENT=staging`, which makes the app require `SECRET_KEY` and `ADMIN_API_KEY` and puts the operator endpoints (approvals, policy, audit, KPIs, handover queue) behind the `X-API-Key` header, so a public URL does not expose an open console. The customer page `/customer` works without the operator key; customer API calls need the login token.
 
 Notes for `staging`:
 - The operator console's built-in chat tab sends no session token, so outside development it runs at the lowest assurance level. Use `/customer` for end-to-end chat.
@@ -71,7 +71,7 @@ export REGION=asia-south1          # pick the region nearest your users
 bash deploy/cloudrun/deploy.sh
 ```
 
-The script enables the Cloud Run, Cloud Build, Artifact Registry and Secret Manager APIs; creates the secrets `bsp-secret-key` and `bsp-admin-api-key` (once); grants the runtime service account access to them; builds the image from `Dockerfile` with Cloud Build; deploys with `min=max=1` instance, 1 vCPU, 1 GiB, concurrency 40 and startup CPU boost; and prints the URLs. Set `PUBLIC=false` to require Google IAM authentication instead of allowing anonymous access.
+The script enables the Cloud Run, Cloud Build, Artifact Registry and Secret Manager APIs; creates the secrets `bsp-secret-key` and `bsp-admin-api-key` (once); grants the runtime service account access to them; builds the image from `Dockerfile` with Cloud Build; deploys with `min=max=1` instance, 1 vCPU, 1 GiB, concurrency 40 and startup CPU boost; and prints the URLs. The service is **private by default** (`PUBLIC=false`: Cloud Run requires Google IAM to invoke it). `PUBLIC=true` only lets anyone reach the URL; it never bypasses application authentication, so customer routes still return 401 without a valid login token and operator routes without `X-API-Key`. Making it public is an explicit decision to take after customer authentication has been verified.
 
 Get the operator key: `gcloud secrets versions access latest --secret=bsp-admin-api-key`
 

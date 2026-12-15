@@ -42,7 +42,7 @@ def test_non_development_environment_requires_real_secrets():
     with pytest.raises(ValueError):
         Settings(environment="production")  # default dev secret + no admin key
     ok = Settings(environment="production", secret_key="x" * 40, admin_api_key="k" * 16)
-    assert ok.default_auth_level == "basic_pin"  # fails closed in production
+    assert ok.default_auth_level == "unauthenticated"  # fails closed in production: no token, no scopes
 
 
 def test_module_loggers_are_lazy_so_configure_logging_applies():
@@ -99,10 +99,11 @@ def test_session_token_roundtrip_tamper_and_subscriber_binding():
 
 def test_production_session_without_token_cannot_provision_esim_or_credit(monkeypatch):
     monkeypatch.setattr(settings, "environment", "production")
-    # No token in production: PIN-level assurance at best, so an eSIM can only ever progress via OTP step-up + human approval.
+    # No token in production: unauthenticated, so nothing runs: no step-up offered, no provisioning, only a request to sign in.
     supervisor_agent.process_turn("I need an eSIM QR code for my new phone.", "SUB-773019", session_id="prod-esim")
     res = supervisor_agent.process_turn("My EID is EID-12345678901234", "SUB-773019", session_id="prod-esim")
-    assert res.requires_step_up and "SM-DP+" not in res.final_response and "activation" not in res.final_response.lower()
+    assert "sign in" in res.final_response.lower() and not res.requires_step_up and res.pending_action is None
+    assert "SM-DP+" not in res.final_response and "activation" not in res.final_response.lower()
 
     res = supervisor_agent.process_turn("I was charged twice ($30). Refund this please!", "SUB-882194")
     assert "Adjustment ID" not in res.final_response

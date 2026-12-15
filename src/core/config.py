@@ -81,6 +81,9 @@ class Settings(BaseSettings):
 
     # Security & Compliance
     cpni_enclave_enabled: bool = True
+    # Per-client request limits per minute outside development (0 disables). Process-local until shared state lands.
+    login_rate_per_min: int = 10
+    chat_rate_per_min: int = 120
     # Optional override of the assurance level granted to a session with no verified token (e.g. "basic_pin").
     default_auth_level_override: Optional[str] = None
 
@@ -118,11 +121,12 @@ class Settings(BaseSettings):
         """Auth level granted to a session that presents no verified token.
 
         Development keeps the demo console usable (it has no login flow). Every other environment
-        fails closed: callers must present a signed session token to obtain MFA-level privileges.
+        fails closed: a request without a valid, subscriber-bound signed session token is ``unauthenticated`` and holds
+        no scopes. Only the login flow can establish ``basic_pin``; only a verified step-up can raise it to MFA.
         """
         if self.default_auth_level_override:
             return self.default_auth_level_override
-        return "authenticated_mfa" if self.is_development else "basic_pin"
+        return "authenticated_mfa" if self.is_development else "unauthenticated"
 
     @property
     def languages(self) -> List[str]:

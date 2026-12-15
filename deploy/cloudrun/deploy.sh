@@ -4,7 +4,7 @@
 #   export PROJECT_ID=my-gcp-project            # required
 #   export REGION=asia-south1                   # optional (default asia-south1)
 #   export SERVICE=bsp-csc-rag-agent            # optional
-#   export PUBLIC=true                          # optional: allow unauthenticated access (default true)
+#   export PUBLIC=true                          # optional: allow unauthenticated INVOCATION of the Cloud Run URL (default false = private). Customer routes stay protected by application sign-in either way
 #   bash deploy/cloudrun/deploy.sh
 #
 # Needs: gcloud CLI, logged in (`gcloud auth login`), billing enabled on the project.
@@ -14,7 +14,7 @@ set -euo pipefail
 : "${PROJECT_ID:?Set PROJECT_ID}"
 REGION="${REGION:-asia-south1}"
 SERVICE="${SERVICE:-bsp-csc-rag-agent}"
-PUBLIC="${PUBLIC:-true}"
+PUBLIC="${PUBLIC:-false}"
 cd "$(dirname "$0")/../.."
 
 command -v gcloud >/dev/null || { echo "gcloud CLI not found: https://cloud.google.com/sdk/docs/install"; exit 1; }

@@ -10,7 +10,7 @@ Last verified: 148 tests collected; 147 pass in the non-API suite. The remaining
 
 | ID | Requirement | Status | Implementation | Tests | Gap / blocker |
 |---|---|---|---|---|---|
-| CAP-2.1.1 | Authentication and profile retrieval (MVP) | mock | `src/core/auth.py`, `src/api/routes/auth.py`, `crm_adapter` | `test_tool_gateway`, `test_adversarial` | Sandbox PIN login; real IdP (OIDC) is an external dependency |
+| CAP-2.1.1 | Authentication and profile retrieval (MVP) | mock | `src/core/auth.py`, `src/api/routes/auth.py`, `crm_adapter` | `test_tool_gateway`, `test_adversarial` | Sandbox PIN login; outside development no token = `unauthenticated` (no scopes), tokens are bound to the subscriber, login/chat rate-limited per instance; real IdP (OIDC) is an external dependency |
 | CAP-2.1.2 | Account, service, plan, history inquiry (MVP) | mock | `customer_care_agent`, `crm_adapter` | `test_journeys` | |
 | CAP-2.1.3 | Complaint registration, reference, status, follow-up (MVP) | mock | `customer_care_agent`, `ticketing_adapter` (dedup, priority) | `test_journeys::complaint`, `test_adversarial::ticket_dedup` | Automated proactive follow-up on a case is not started (see CAP-P3.5) |
 | CAP-2.1.4 | Profile/account updates with verification | mock | `profile.update` action (step-up + confirmation) | `test_tool_gateway` | |
