@@ -23,6 +23,9 @@ class ConsentRecord(BaseModel):
     granted: bool
     updated_at: float = Field(default_factory=time.time)
     source: str = "customer"          # customer | default | operator
+    channel: Optional[str] = None     # where the choice was made (web, whatsapp, voice, contact_centre ...)
+    jurisdiction: Optional[str] = None
+    evidence: Optional[str] = None    # correlation id of the turn / ticket that recorded it
 
 
 class ContactPreferences(BaseModel):
@@ -52,15 +55,22 @@ class ConsentService:
         return self._get(subscriber_id).model_copy(deep=True)
 
     def has_consent(self, subscriber_id: str, purpose: str) -> bool:
+        """Purposes listed under ``consent.explicit_only`` (marketing) count only when the customer or an operator recorded the choice:
+        a pack default or an inferred preference is never consent."""
         rec = self._get(subscriber_id).consents.get(purpose)
-        return bool(rec and rec.granted)
+        if not rec or not rec.granted:
+            return False
+        if purpose in policy_engine.section("consent", {}).get("explicit_only", []) and rec.source not in ("customer", "operator"):
+            return False
+        return True
 
-    def record_consent(self, subscriber_id: str, purpose: str, granted: bool, *, correlation_id: str, source: str = "customer") -> ConsentRecord:
+    def record_consent(self, subscriber_id: str, purpose: str, granted: bool, *, correlation_id: str, source: str = "customer",
+                       channel: Optional[str] = None, jurisdiction: Optional[str] = None) -> ConsentRecord:
         if purpose not in policy_engine.section("consent", {}).get("purposes", []):
             raise ValueError(f"Unknown consent purpose '{purpose}'")
         with self._lock:
             prefs = self._get(subscriber_id)
-            rec = ConsentRecord(purpose=purpose, granted=granted, source=source)
+            rec = ConsentRecord(purpose=purpose, granted=granted, source=source, channel=channel, jurisdiction=jurisdiction, evidence=correlation_id)
             prefs.consents[purpose] = rec
         audit_log.append("CONSENT", correlation_id, f"consent:{purpose}", "GRANTED" if granted else "WITHDRAWN",
                          subscriber_id=subscriber_id, actor=source)

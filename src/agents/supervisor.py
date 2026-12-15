@@ -501,6 +501,7 @@ class SupervisorAgent:
                 state.blackboard["needs_step_up"] = True
             if o.get("clarification") == "consent":
                 state.blackboard["awaiting_consent"] = True
+                state.blackboard["consent_purpose"] = (o.get("data") or {}).get("consent_purpose") or "case_processing"
         if not parts and not notices and state.primary_intent == "GENERAL_INQUIRY":
             notices.append(i18n.render("not_understood", state.blackboard.get("language", "en")))
         return "\n".join(p for p in parts if p), notices
@@ -532,7 +533,7 @@ class SupervisorAgent:
         if state.blackboard.get("awaiting_slot"):
             conv.notes["awaiting_slot"] = {**state.blackboard["awaiting_slot"], "original": state.sanitized_utterance[:500]}
         if state.blackboard.get("awaiting_consent"):
-            conv.notes["awaiting_consent"] = {"purpose": "case_processing"}
+            conv.notes["awaiting_consent"] = {"purpose": state.blackboard.get("consent_purpose") or "case_processing"}
             conv.notes["resume_request"] = state.blackboard.get("resume_request") or conv.notes.get("resume_request")
         return pending_info
 

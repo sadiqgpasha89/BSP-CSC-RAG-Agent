@@ -2,6 +2,9 @@
 
 The agent cannot invent concessions. It lists catalogue offers this customer qualifies for; applying one goes through
 the gateway (customer confirmation, plus human approval above the autonomous value limit).
+
+Retention offers are promotional: listing and applying them need an explicit, current ``marketing`` opt-in (policy ``offer.read`` /
+``offer.apply``). Without it nothing is presented; the customer may opt in or ask for a person.
 """
 
 from src.agents.base import AgentOutcome, BaseAgent
@@ -16,6 +19,8 @@ class RetentionAgent(BaseAgent):
         out = self.outcome()
         res = self.call(state, "catalog.list_offers")
         if not self.interpret(res, out):
+            if out.clarification == "consent":          # no explicit marketing opt-in: nothing promotional is shown, applied or proposed
+                out.notices.insert(0, "I'm sorry to hear you're thinking of leaving.")
             return self.finish(state, out)
         offers = res.data["offers"]
         if not offers:

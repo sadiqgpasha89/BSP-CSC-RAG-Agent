@@ -98,3 +98,12 @@ Environment via `.env` (see `.env.example`): `ENVIRONMENT`, `SECRET_KEY`, `ADMIN
 ## 13. Build, run, deploy
 
 `make install`, `make run` (uvicorn on 8000), `make test`, `make diagrams`. `Dockerfile` (python:3.12-slim, non-root) and `.github/workflows/ci.yml` (tests + diagram parse check) are provided but have not been executed in the environment where this was authored. No Kubernetes manifests.
+
+
+## Marketing consent and promotional actions
+
+Consent is per purpose (`case_processing`, `marketing`, `proactive_service_notices`) and carries source (`customer` | `operator` | `default`), channel, optional jurisdiction and the correlation id of the turn that recorded it. Purposes listed under `consent.explicit_only` in `config/policies.json` (default: `marketing`) count only when source is `customer` or `operator`: a pack default or inferred preference is never consent.
+
+Promotional actions are policy actions with `"consent": "marketing"` (`offer.read` lists retention offers, `offer.apply` applies one). The consent check runs first, before value limits and approval routes, at proposal, at customer confirmation and at human approval, so a withdrawal between proposal and confirmation blocks execution (`CONSENT_WITHDRAWN`) and a withdrawal through `preferences.update` cancels pending promotional actions. Without opt-in the RetentionAgent shows no offer and asks the customer to opt in or request a person. Transactional notices (OTP, receipts, case updates) and information the customer asked for (plan comparison) do not use the marketing purpose.
+
+**Per jurisdiction:** the lawful basis for marketing differs (opt-in vs soft opt-in vs legitimate interest) and is a decision for the operator's legal team. This build implements the strictest reading (explicit opt-in) everywhere; to relax it in a jurisdiction, change the pack (`consent.explicit_only`, `consent.defaults`) with compliance sign-off and record the basis in `compliance_review_items`.

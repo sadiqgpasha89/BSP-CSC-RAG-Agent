@@ -94,11 +94,18 @@
       "min_auth": "basic_pin",
       "confirmation": true
     },
+    "offer.read": {
+      "risk": "none",
+      "min_auth": "basic_pin",
+      "confirmation": false,
+      "consent": "marketing"
+    },
     "offer.apply": {
       "risk": "financial",
       "min_auth": "basic_pin",
       "confirmation": true,
-      "max_value_without_approval": 50.0
+      "max_value_without_approval": 50.0,
+      "consent": "marketing"
     },
     "profile.update": {
       "risk": "high",
@@ -218,6 +225,7 @@
     ],
     "RetentionAgent": [
       "catalog.read",
+      "offer.read",
       "offer.apply",
       "account.read",
       "usage.read"
@@ -274,6 +282,9 @@
       "case_processing",
       "marketing",
       "proactive_service_notices"
+    ],
+    "explicit_only": [
+      "marketing"
     ],
     "defaults": {
       "case_processing": false,
