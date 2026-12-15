@@ -69,7 +69,8 @@ class Settings(BaseSettings):
 
     # Thresholds & Limits (Strictly adhering to Architecture Spec)
     intent_confidence_threshold: float = 0.82  # tau_intent
-    rag_relevance_threshold: float = 0.70      # tau_rag
+    rag_relevance_threshold: float = 0.70      # tau_rag (calibrated for the heuristic re-scorer; recalibrate before enabling a cross-encoder)
+    rag_cross_encoder_model: Optional[str] = None   # e.g. a sentence-transformers CrossEncoder id; unset = deterministic heuristic re-scorer
     churn_risk_threshold: float = 0.75         # delta_churn
     frustration_velocity_threshold: float = -0.5  # d(sentiment)/dt below this triggers proactive handoff
     max_agent_steps: int = 6                   # Deterministic loop cutoff (N <= 6)

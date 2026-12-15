@@ -17,7 +17,7 @@ class RAGSearchRequest(BaseModel):
 
 @router.post("/search", response_model=List[RetrievalResult])
 def run_hybrid_search(req: RAGSearchRequest):
-    """Execute 4-tier hybrid retrieval (dense + BM25 + GraphRAG + RRF reranker)."""
+    """Execute 4-tier hybrid retrieval (TF-IDF vectors + BM25 + GraphRAG, RRF fusion, then the configured re-scorer: a deterministic heuristic unless a cross-encoder is configured; results name it)."""
     return hybrid_retriever.retrieve(
         query=req.query,
         subscriber_plan_code=req.subscriber_plan_code,

@@ -277,7 +277,7 @@ document.addEventListener("DOMContentLoaded", () => {
       ragContainer.innerHTML = `
         <div class="rag-citation-card">
           <div class="citation-title">Grounded Context Chunks (${esc(data.retrieved_chunks_count)} retrieved via RRF)</div>
-          <p style="font-size:0.75rem; color: var(--text-secondary);">4-Tier Hybrid: Dense Cosine ANN + Sparse BM25 + GraphRAG + Cross-Encoder Neural Reranking</p>
+          <p style="font-size:0.75rem; color: var(--text-secondary);">4-Tier Hybrid: TF-IDF vectors + Sparse BM25 + GraphRAG, fused with RRF and re-scored by a deterministic heuristic (not a neural model)</p>
         </div>
       `;
     } else {

@@ -83,6 +83,8 @@ All state is in process: conversations (LRU+TTL, subscriber-bound), pending acti
 
 Sources: JSON documents in `data/knowledge_base` (tariffs, troubleshooting, policies, FAQs). `IngestionPipeline` chunks with metadata (doc id, version, effective dates, language, owner). `HybridRetriever` combines BM25, vector and graph scores with weights; relevance gate `tau_rag` stops weak evidence being used. Citations carry doc id and title. Update means re-running ingestion; there is no delete API.
 
+See `docs/RAG.md` for exactly what each retrieval tier and the re-scorer are, how retrieval is traced in the audit log, and how to plug in a cross-encoder (`RAG_CROSS_ENCODER_MODEL`).
+
 ## 10. Configuration
 
 Environment via `.env` (see `.env.example`): `ENVIRONMENT`, `SECRET_KEY`, `ADMIN_API_KEY`, `CORS_ALLOWED_ORIGINS`, `DATA_DIR`, `LLM_PROVIDER`/`LLM_ENDPOINT`/`LLM_MODEL`/`LLM_API_KEY`, WhatsApp secrets, timeouts, TTLs, step-up limits. Outside development the app refuses to start without `SECRET_KEY` and `ADMIN_API_KEY`.
