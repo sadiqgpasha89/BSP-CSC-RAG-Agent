@@ -1,4 +1,4 @@
-"""Dense Vector Store with Approximate Nearest Neighbor (ANN) Cosine Similarity."""
+"""Vector store: TF-IDF (1-2 gram, 1024 features) vectors searched by exact cosine similarity. Not a learned semantic embedding model."""
 
 import numpy as np
 from typing import Dict, List, Any, Optional, Tuple
@@ -10,7 +10,7 @@ logger = get_logger(__name__)
 
 
 class DenseVectorStore:
-    """In-memory Dense Vector Index emulating OpenSearch / Milvus HNSW dense embedding index."""
+    """In-memory TF-IDF vector index (a stand-in for a managed vector database with semantic embeddings; no ANN structure, search is exact)."""
 
     def __init__(self):
         self.chunks: List[KnowledgeChunk] = []

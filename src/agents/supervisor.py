@@ -343,6 +343,14 @@ class SupervisorAgent:
             top_k=4,
         )
         state.retrieved_chunks = [r.model_dump() for r in retrieved]
+        state.blackboard["retrieval"] = {
+            "reranker": retrieved[0].rerank_method if retrieved else hybrid_retriever.reranker.name,
+            "dense_model": retrieved[0].dense_model if retrieved else None, "index_version": hybrid_retriever.index_version,
+            "top_score": retrieved[0].rerank_score if retrieved else 0.0, "threshold": settings.rag_relevance_threshold,
+            "docs": [{"doc_id": r.doc_id, "chunk_id": r.chunk_id} for r in retrieved],
+        }
+        audit_log.append("RAG_RETRIEVAL", trace_id, "retrieve", "HIT" if retrieved else "EMPTY", session_id=sess_id, subscriber_id=canonical_id,
+                         details=state.blackboard["retrieval"])
 
         # Check RAG relevance threshold. Zero retrieved chunks is the *worst* relevance, not a pass.
         if intent_res.primary_intent == "GENERAL_INQUIRY":

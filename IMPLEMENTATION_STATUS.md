@@ -89,7 +89,7 @@ CRM (`crm_adapter`), BSS/catalogue (`bss_adapter`, `catalog_adapter`), OSS/servi
 | ID | Requirement | Status | Notes |
 |---|---|---|---|
 | AI-1 | LLM for NLU/response | partial | `src/llm` provider interface; default `mock` returns deterministic drafts. `OpenAICompatibleProvider` exists but was never run against a live model |
-| AI-2 | RAG with approved sources, chunking, metadata, citations | done | `data_engineering/ingestion_pipeline.py`, `rag/hybrid_retriever.py`; FAQ/policy documents added |
+| AI-2 | RAG with approved sources, chunking, metadata, citations | done | `data_engineering/ingestion_pipeline.py`, `rag/hybrid_retriever.py`; FAQ/policy documents added. Vector tier is TF-IDF and the default re-scorer is a deterministic heuristic (not neural); results and audit records name the re-scorer and index version; optional cross-encoder with safe fallback, tested with a stub only (`docs/RAG.md`, `test_rag_reranker`). No labelled relevance evaluation yet |
 | AI-3 | RAG update and deletion pipeline | partial | re-ingest from files; no delete/update API |
 | AI-4 | Typed tool calling | done | gateway |
 | AI-5 | Conversation memory (short-term, subscriber-bound) | done | `core/conversation.py` |
