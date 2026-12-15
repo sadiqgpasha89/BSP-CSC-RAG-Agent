@@ -94,6 +94,11 @@ def describe_result(tool: str, d: Dict[str, Any]) -> str:
             return "I submitted the add-on change but could not verify it yet, so I won't say it is done. A specialist will check."
         from src.tools.catalog_adapter import catalog_adapter
         return f"Done. {catalog_adapter.get_addon(d['addon_code'])['name']} is now {'active' if d['active'] else 'removed'} on your line (ref {d['change_ref']})."
+    if tool == "catalog.list_offers":
+        offers = d.get("offers") or []
+        if not offers:
+            return "I don't have an automatic offer for your account right now; a specialist can discuss options with you."
+        return "You qualify for: " + "; ".join(f"{o['title']} ({o['description']})" for o in offers) + ". Tell me which one you'd like and I'll set it up after you confirm."
     if tool == "offer.apply":
         return f"I've applied the {d['title']} (value ${d['value_usd']:.2f}), reference {d['offer_ref']}."
     if tool == "profile.update":
@@ -212,9 +217,11 @@ class ControlFlow:
             return ControlResult(message=f"{prefix} {prompt}".strip(), intent="CONFIRMATION_REQUESTED",
                                  pending={"action_id": res.pending_action_id, "summary": res.pending_summary, "expires_at": res.pending_expires_at})
         if res.status == ToolStatus.CONSENT_REQUIRED:
+            from src.agents.base import CONSENT_PROMPTS
+            purpose = (res.data or {}).get("consent_purpose") or "case_processing"
             conv.notes["resume_request"] = req
-            conv.notes["awaiting_consent"] = {"purpose": "case_processing"}
-            return ControlResult(message=f"{prefix} To proceed I need your permission to process this request. Reply \"I agree\" to allow it.".strip(), intent="CONSENT_REQUESTED")
+            conv.notes["awaiting_consent"] = {"purpose": purpose}
+            return ControlResult(message=f"{prefix} {CONSENT_PROMPTS.get(purpose, CONSENT_PROMPTS['case_processing'])}".strip(), intent="CONSENT_REQUESTED")
         if res.ok:
             return ControlResult(message=f"{prefix} {describe_result(req['tool'], res.data)}".strip(), intent="CONFIRMED_ACTION")
         return ControlResult(message=f"{prefix} {res.message or 'I could not continue with that request.'}".strip(), intent="ACTION_FAILED")

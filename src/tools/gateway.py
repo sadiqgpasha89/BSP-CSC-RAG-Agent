@@ -287,7 +287,7 @@ def _build_registry() -> Dict[str, ToolSpec]:
         ToolSpec(name="catalog.check_eligibility", description="Eligibility, warnings and price delta for a plan/add-on change.", action="catalog.read",
                  system="BSS-Catalog", args_model=EligibilityArgs, scope=S.VIEW_ACCOUNT,
                  handler=lambda c, a: catalog_adapter.check_eligibility(c.subscriber_id, a.target_type, a.code, a.operation)),
-        ToolSpec(name="catalog.list_offers", description="Approved retention offers this customer is eligible for.", action="catalog.read", system="BSS-Catalog",
+        ToolSpec(name="catalog.list_offers", description="Approved retention offers this customer is eligible for (promotional: needs marketing consent).", action="offer.read", system="BSS-Catalog",
                  args_model=NoArgs, scope=S.VIEW_ACCOUNT, handler=lambda c, a: catalog_adapter.list_offers(c.subscriber_id)),
         ToolSpec(name="network.check_outage", description="Known outages for the customer's sector.", action="network.read", system="OSS", args_model=NoArgs,
                  scope=S.VIEW_ACCOUNT, handler=lambda c, a: _check_outage(c)),
@@ -461,7 +461,11 @@ def _update_prefs(ctx: ToolContext, a: PreferencesArgs) -> Dict[str, Any]:
     if a.channel is not None and a.enabled is not None:
         consent_service.set_channel(ctx.subscriber_id, a.channel, a.enabled, correlation_id=ctx.trace_id)
     if a.purpose is not None and a.granted is not None:
-        consent_service.record_consent(ctx.subscriber_id, a.purpose, a.granted, correlation_id=ctx.trace_id)
+        consent_service.record_consent(ctx.subscriber_id, a.purpose, a.granted, correlation_id=ctx.trace_id, channel=ctx.channel)
+        if not a.granted:                                    # a withdrawal cancels every action of that purpose that is still waiting
+            for act in pending_actions.open_for_subscriber(ctx.subscriber_id):
+                if (policy_engine.action_rule(act.tool) or {}).get("consent") == a.purpose:
+                    act.status = ActionStatus.REJECTED
     prefs = consent_service.get_preferences(ctx.subscriber_id)
     return {"channels": prefs.channels, "consents": {k: v.granted for k, v in prefs.consents.items()}, "record_id": f"PREFS-{ctx.subscriber_id}"}
 
@@ -617,7 +621,8 @@ class ToolGateway:
         if e == Effect.REQUIRE_STEP_UP:
             return self._result(ctx, tool, ToolStatus.STEP_UP_REQUIRED, started, error_code="STEP_UP", message=reasons[0], policy_reasons=reasons)
         if e == Effect.REQUIRE_CONSENT:
-            return self._result(ctx, tool, ToolStatus.CONSENT_REQUIRED, started, error_code="CONSENT", message=reasons[0], policy_reasons=reasons)
+            return self._result(ctx, tool, ToolStatus.CONSENT_REQUIRED, started, error_code="CONSENT", message=reasons[0], policy_reasons=reasons,
+                                data={"consent_purpose": (policy_engine.action_rule(spec.action) or {}).get("consent")})
         if e in (Effect.REQUIRE_CONFIRMATION, Effect.REQUIRE_HUMAN_APPROVAL):
             rule = policy_engine.action_rule(spec.action) or {}
             requires = [r for r, flag in (("confirmation", rule.get("confirmation")), ("human_approval", rule.get("human_approval"))) if flag]
@@ -667,6 +672,12 @@ class ToolGateway:
             act.status = ActionStatus.REJECTED
             return self._result(ctx, tool, ToolStatus.DENIED if decision.effect == Effect.DENY else ToolStatus.ESCALATE, started,
                                 error_code="POLICY", message=decision.reasons[0], policy_reasons=decision.reasons)
+        if decision.effect == Effect.REQUIRE_CONSENT:        # consent was withdrawn (or never given) since the proposal: nothing may run
+            act.status = ActionStatus.REJECTED
+            self._audit(ctx, tool, "CONFIRMATION", "BLOCKED_CONSENT_WITHDRAWN", {"action_id": action_id})
+            return self._result(ctx, tool, ToolStatus.CONSENT_REQUIRED, started, error_code="CONSENT_WITHDRAWN", pending_action_id=act.action_id,
+                                message="Your permission for this is no longer on record, so I have cancelled it. Nothing was changed.",
+                                policy_reasons=decision.reasons, data={"consent_purpose": (policy_engine.action_rule(spec.action) or {}).get("consent")})
         act.confirmed_at = time.time()
         act.step_up_satisfied = act.step_up_satisfied or ctx.step_up_verified
         self._audit(ctx, tool, "CONFIRMATION", "CONFIRMED_BY_CUSTOMER", {"action_id": act.action_id})

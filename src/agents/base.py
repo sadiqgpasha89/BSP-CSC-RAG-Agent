@@ -34,6 +34,13 @@ class AgentOutcome(BaseModel):
     data: Dict[str, Any] = Field(default_factory=dict)
 
 
+CONSENT_PROMPTS = {
+    "case_processing": "To proceed I need your permission to process this request. Reply \"I agree\" to allow it.",
+    "marketing": "I can tell you about offers you may qualify for if you allow us to use your details for marketing. Reply \"I agree\" to allow it, "
+                 "or ask for a person and a specialist will talk through your options.",
+}
+
+
 class BaseAgent:
     NAME = "BaseAgent"
 
@@ -101,7 +108,9 @@ class BaseAgent:
                 out.notices.append("I'm not able to do that on this account. A specialist can look at it with you.")
         elif s == ToolStatus.CONSENT_REQUIRED:
             out.clarification = "consent"
-            out.notices.append("To proceed I need your permission to process this request. Reply \"I agree\" to allow it.")
+            purpose = (res.data or {}).get("consent_purpose") or "case_processing"
+            out.data["consent_purpose"] = purpose
+            out.notices.append(CONSENT_PROMPTS.get(purpose, CONSENT_PROMPTS["case_processing"]))
         elif s in (ToolStatus.NOT_FOUND, ToolStatus.INVALID_ARGS):
             out.notices.append(res.message or "I could not find that.")
         elif s == ToolStatus.ESCALATE:

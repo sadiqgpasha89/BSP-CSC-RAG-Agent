@@ -141,6 +141,12 @@ class PolicyEngine:
             if not (need >= AUTH_RANK["authenticated_mfa"] and mfa_ok):
                 return decide(Effect.DENY, f"Authentication level '{req.auth_level}' is below the required '{required}'.")
 
+        # 1b. Consent comes before any value limit or approval route: an action the customer has not allowed (or has withdrawn permission
+        # for) must not even be proposed, escalated or queued for a human.
+        purpose = rule.get("consent")
+        if purpose and req.consent_granted is not True:
+            return decide(Effect.REQUIRE_CONSENT, f"Customer consent for '{purpose}' is required first.")
+
         # 2. Value limits.
         if req.amount is not None:
             max_amount = rule.get("max_amount")
@@ -164,11 +170,6 @@ class PolicyEngine:
         # 3. Fresh step-up for critical actions (MFA at login is not enough for SIM/eSIM/port).
         if rule.get("step_up") and not req.step_up_verified:
             return decide(Effect.REQUIRE_STEP_UP, f"'{req.action}' always requires a fresh step-up verification.")
-
-        # 4. Consent.
-        purpose = rule.get("consent")
-        if purpose and req.consent_granted is not True:
-            return decide(Effect.REQUIRE_CONSENT, f"Customer consent for '{purpose}' is required first.")
 
         # 5. Explicit customer confirmation.
         if rule.get("confirmation") and not req.confirmed:

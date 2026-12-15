@@ -101,6 +101,12 @@ class PendingActionStore:
                         out.append(act)
             return out
 
+    def open_for_subscriber(self, subscriber_id: str) -> List[PendingAction]:
+        """Everything of this customer that has not been executed or closed: waiting for confirmation or for a human decision."""
+        with self._lock:
+            return [a for a in list(self._items.values())
+                    if a.subscriber_id == subscriber_id and self.get(a.action_id).status in (ActionStatus.PENDING_CONFIRMATION, ActionStatus.AWAITING_APPROVAL)]
+
     def awaiting_approval(self) -> List[PendingAction]:
         with self._lock:
             return [a for a in self._items.values() if a.status == ActionStatus.AWAITING_APPROVAL]

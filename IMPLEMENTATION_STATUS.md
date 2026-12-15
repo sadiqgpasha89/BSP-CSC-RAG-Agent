@@ -27,7 +27,7 @@ Last verified: 148 tests collected; 147 pass in the non-API suite. The remaining
 | CAP-2.3.2 | Eligibility and price checks (MVP) | mock | `catalog_adapter`, `plan.change` precheck | `test_journeys::plan_change` | |
 | CAP-2.3.3 | Plan change and add-on (de)activation (MVP) | mock | `plan.change`, `addon.change` with read-back verification | `test_journeys`, `test_tool_gateway` | |
 | CAP-2.3.4 | Data packs, roaming, VAS recommendations | partial | `sales_agent`, catalogue add-ons | `test_journeys` | Recommendation rules are static |
-| CAP-2.3.5 | Personalised recommendations / upsell | partial | `sales_agent` uses permitted usage context | | Offers are not yet gated on a marketing-consent check (opt-outs are honoured); no A/B or uplift measurement |
+| CAP-2.3.5 | Personalised recommendations / upsell | partial | `sales_agent` uses permitted usage context | | Retention offers (`offer.read`, `offer.apply`) need an explicit, current marketing opt-in at proposal and again at confirmation/approval; withdrawal cancels pending offers; plan recommendations the customer asks for are catalogue information, not marketing; no A/B or uplift measurement |
 | CAP-2.3.6 | Churn signals, retention, loyalty workflows | partial | `retention_agent`, `datascience/churn_predictor.py` | `test_regressions` | Offers capped by policy; churn model is not trained on real data |
 | CAP-2.3.7 | Only policy-authorised offers executed | done | `offer.apply` in policy pack | `test_tool_gateway` | |
 | CAP-2.4.1 | Mobile signal/call-drop/slow-data troubleshooting (MVP) | mock | `network_agent`, `oss_adapter` | `test_network_outage_workflow` | |
