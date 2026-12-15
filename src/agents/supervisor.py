@@ -20,6 +20,7 @@ from src.datascience.asr_transcriber import asr_transcriber
 from src.rag.hybrid_retriever import hybrid_retriever
 from src.agents.state import AgenticSessionState
 from src.agents.guardrails import guardrails_service
+from src.llm.phrasing import phrase_reply
 from src.agents.entities import extract as extract_entities
 from src.agents.billing_agent import billing_agent
 from src.agents.customer_care_agent import customer_care_agent
@@ -74,6 +75,7 @@ class SupervisorExecutionResponse(BaseModel):
     sources: List[Dict[str, Any]] = Field(default_factory=list)
     handover_id: Optional[str] = None
     agents_involved: List[str] = Field(default_factory=list)
+    phrasing: Dict[str, Any] = Field(default_factory=dict)       # which wording the customer got: {"mode": "model"|"deterministic", "reason": ..., "provider": ...}
 
 
 class SubscriberNotFoundError(LookupError):
@@ -134,14 +136,15 @@ class SupervisorAgent:
         session_token: Optional[str] = None,
         channel: str = "web",
         language_hint: Optional[str] = None,
+        tenant_id: Optional[str] = None,
     ) -> SupervisorExecutionResponse:
-        """Execute end-to-end 8-stage cognitive resolution lifecycle."""
+        """Execute end-to-end 8-stage cognitive resolution lifecycle. ``tenant_id`` must come from a trusted integration, never from the customer."""
         trace_id = f"trc-{uuid.uuid4().hex[:12]}"
         sess_id = session_id or f"sess-{uuid.uuid4().hex[:10]}"
         bind_trace_context(trace_id, sess_id)  # every log line of this turn now carries the correlation ids
         try:
             return self._process_turn(
-                user_utterance, subscriber_id, trace_id, sess_id, historical_sentiments, is_audio, session_token, channel, language_hint
+                user_utterance, subscriber_id, trace_id, sess_id, historical_sentiments, is_audio, session_token, channel, language_hint, tenant_id
             )
         finally:
             clear_trace_context()
@@ -157,6 +160,7 @@ class SupervisorAgent:
         session_token: Optional[str],
         channel: str = "web",
         language_hint: Optional[str] = None,
+        tenant_id: Optional[str] = None,
     ) -> SupervisorExecutionResponse:
         start_time = time.perf_counter()
 
@@ -426,7 +430,14 @@ class SupervisorAgent:
                 },
             )
             if guardrail_verdict.passed:
-                final_msg = " ".join([guardrail_verdict.sanitized_response] + notices)
+                body = guardrail_verdict.sanitized_response
+                # Optional model wording of the approved factual text only. Notices (confirmations, step-up, consent, login, handover) stay verbatim, and
+                # nothing is phrased when the turn escalates, awaits the customer, or carries an action. Any rejection falls back to this exact text.
+                if self._may_phrase(state, pending_info):
+                    ph = phrase_reply(body, language=conv.language, subscriber_id=state.subscriber_id, session_id=sess_id, tenant_id=tenant_id,
+                                      extra_check=lambda t: self._phrasing_post_check(t, state, tool_outputs))
+                    body, state.blackboard["phrasing"] = ph.text, ph.model_dump(exclude={"text"})
+                final_msg = " ".join([body] + notices)
             else:
                 # The violating draft is withheld entirely; the customer gets the safe fallback and a human takes over.
                 state.escalate("Guardrail violation: " + "; ".join(guardrail_verdict.violations))
@@ -440,6 +451,18 @@ class SupervisorAgent:
             final_msg = f"{final_msg}\n\n{HANDOFF_NOTICE}"
 
         return self._finalize_response(state, final_msg, start_time, dag_tasks, conv=conv, pending=pending_info)
+
+    @staticmethod
+    def _may_phrase(state: AgenticSessionState, pending_info: Optional[Dict[str, Any]]) -> bool:
+        bb = state.blackboard
+        return not (pending_info or state.is_escalated_to_human or bb.get("needs_step_up") or bb.get("needs_login") or bb.get("awaiting_consent")
+                    or bb.get("awaiting_slot") or state.primary_intent in {x.strip() for x in settings.llm_blocked_intents.split(",") if x.strip()})
+
+    @staticmethod
+    def _phrasing_post_check(text: str, state: AgenticSessionState, tool_outputs: List[Dict[str, Any]]) -> Optional[str]:
+        """The model's wording must also pass the same guardrail the deterministic draft passed."""
+        verdict = guardrails_service.validate(text, state.retrieved_chunks, tool_outputs)
+        return None if verdict.passed and verdict.sanitized_response == text else "guardrail"
 
     def _formulate_plan(self, state: AgenticSessionState, intent_res, churn_res) -> List[OrchestrationPlanTask]:
         """Construct a dependency-ordered DAG of worker tasks (one task per agent, topologically sorted).
@@ -657,6 +680,7 @@ class SupervisorAgent:
             sources=state.blackboard.get("sources", []),
             handover_id=handover_id,
             agents_involved=sorted({st.agent_name for st in state.execution_stack if st.agent_name != self.NAME}),
+            phrasing=state.blackboard.get("phrasing") or {"mode": "deterministic", "reason": "not_applicable"},
         )
 
     def _finalize_control(self, state: AgenticSessionState, conv: Conversation, control: ControlResult, start_time: float) -> SupervisorExecutionResponse:

@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 from src.api.deps import require_permission
 from src.core.audit import audit_log
 from src.core.i18n import coverage
-from src.core.operators import (P_AUDIT_READ, P_KPI_READ, P_OPERATORS_MANAGE, P_OUTAGE_NOTIFY, P_POLICY_READ, P_POLICY_WRITE, Principal,
+from src.core.operators import (P_AUDIT_READ, P_KPI_READ, P_MLOPS_OPERATE, P_OPERATORS_MANAGE, P_OUTAGE_NOTIFY, P_POLICY_READ, P_POLICY_WRITE, Principal,
                                 operator_directory)
 from src.core.policy import policy_engine
 from src.core.proactive import outage_notifier
@@ -98,3 +98,23 @@ def revoke_operator(principal_id: str, body: RevokeRequest, principal: Principal
 @router.post("/operators/{principal_id}/reinstate")
 def reinstate_operator(principal_id: str, principal: Principal = Depends(require_permission(P_OPERATORS_MANAGE))):
     return {"principal_id": principal_id, "reinstated": operator_directory.reinstate(principal_id, by=principal)}
+
+
+# ---- LLM phrasing layer: observability and kill switch (docs/LLM_RESPONSE_LAYER.md)
+class KillSwitch(BaseModel):
+    disabled: bool
+    reason: str
+
+
+@router.get("/llm", dependencies=[Depends(require_permission(P_KPI_READ))])
+def llm_status():
+    from src.llm.phrasing import llm_control
+    return llm_control.status()
+
+
+@router.post("/llm/kill-switch")
+def llm_kill_switch(body: KillSwitch, principal: Principal = Depends(require_permission(P_MLOPS_OPERATE))):
+    from src.llm.phrasing import llm_control
+    if len(body.reason.strip()) < 5:
+        raise HTTPException(status_code=422, detail="a reason of at least 5 characters is required")
+    return llm_control.set_runtime_disabled(body.disabled, principal.principal_id, body.reason.strip())

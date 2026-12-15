@@ -87,11 +87,11 @@ See `docs/RAG.md` for exactly what each retrieval tier and the re-scorer are, ho
 
 ## 10. Configuration
 
-Environment via `.env` (see `.env.example`): `ENVIRONMENT`, `SECRET_KEY`, `ADMIN_API_KEY`, `CORS_ALLOWED_ORIGINS`, `DATA_DIR`, `LLM_PROVIDER`/`LLM_ENDPOINT`/`LLM_MODEL`/`LLM_API_KEY`, WhatsApp secrets, timeouts, TTLs, step-up limits. Outside development the app refuses to start without `SECRET_KEY` and `ADMIN_API_KEY`.
+Environment via `.env` (see `.env.example`): `ENVIRONMENT`, `SECRET_KEY`, `ADMIN_API_KEY`, `CORS_ALLOWED_ORIGINS`, `DATA_DIR`, `LLM_PROVIDER`/`LLM_ENDPOINT`/`LLM_MODEL`/`LLM_API_KEY` (and the other `LLM_*` controls in `docs/LLM_RESPONSE_LAYER.md`), WhatsApp secrets, timeouts, TTLs, step-up limits. Outside development the app refuses to start without `SECRET_KEY` and `ADMIN_API_KEY`.
 
 ## 11. LLM layer
 
-`src/llm`: `LLMProvider` interface, `MockProvider` (default, returns draft unchanged), `OpenAICompatibleProvider` (HTTP chat completions, untested against a live model). `grounded_rephrase` rejects any output that adds a number, identifier or URL not present in the draft, and falls back to the draft on error. It is not yet called from the supervisor; replies today are deterministic. Wiring it in is a small change but needs an evaluation set first.
+`src/llm`: provider interface, `MockProvider` (default), `OpenAICompatibleProvider`, and the grounding check. `src/llm/phrasing.py` is the live-path layer: it rewords the guardrail-approved factual text only, behind policy gates, PII placeholders, a deadline, token budgets, a circuit breaker and a kill switch, and falls back to the deterministic text on any rejection. Every response states which wording it used. Details, limits and the release evaluation: `docs/LLM_RESPONSE_LAYER.md`. Not yet run against a real model.
 
 ## 12. Testing
 

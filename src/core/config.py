@@ -47,6 +47,22 @@ class Settings(BaseSettings):
     llm_endpoint: str = "http://openstack-vllm.internal:8000/v1"
     llm_model: str = "telco-care-8b"
     llm_api_key: Optional[str] = None
+    # Response-phrasing layer (docs/LLM_RESPONSE_LAYER.md). The default provider is "mock", so nothing below has any effect until a provider is chosen.
+    llm_kill_switch: bool = False               # true = never call a model (also togglable at runtime by an operator)
+    llm_timeout_sec: float = 3.0                # whole-call deadline; on expiry the deterministic reply is sent
+    llm_max_output_tokens: int = 400
+    llm_max_draft_chars: int = 1500             # longer drafts are not sent
+    llm_daily_token_budget: int = 2_000_000     # model calls stop (deterministic fallback) once reached; resets each day
+    llm_session_call_cap: int = 20              # model-phrased replies per conversation
+    llm_cost_per_1k_tokens_usd: Optional[float] = None   # unset = cost is not reported (tokens always are)
+    llm_cohort_percent: int = 100               # share of subscribers (stable hash) whose replies may be phrased by the model
+    llm_languages: str = ""                     # comma-separated codes allowed to use the model; empty = every supported language
+    llm_residency: str = "onprem"               # where the configured endpoint runs (declared by the operator, not verified by this code)
+    llm_required_residency: str = "onprem"      # replies containing customer data are only sent to an endpoint declared in this residency
+    llm_tenants_json: str = ""                  # JSON object: tenant id -> overrides (enabled, provider, endpoint, model, api_key_env, residency, languages, cohort_percent)
+    llm_breaker_failures: int = 5               # consecutive provider failures that open the circuit
+    llm_breaker_open_sec: int = 60
+    llm_blocked_intents: str = "IDENTITY_CHECK"
 
     # Hybrid Cloud: OpenStack (On-Premises Private Cloud)
     openstack_enabled: bool = True
