@@ -8,13 +8,19 @@ from src.core.security import security_service
 @pytest.fixture(autouse=True)
 def _reset_shared_global_state():
     """Singletons are process-wide; undo mutations (e.g. self-healing rebalancing) so tests are order-independent."""
+    from src.core.config import settings
+    from src.knowledge.lifecycle import index_manager
     from src.rag.hybrid_retriever import hybrid_retriever
 
+    settings.knowledge_as_of = "2026-12-15"        # frozen knowledge clock: the 2026 tariffs are valid until 2026-12-31, tests must not depend on today's date
+    index_manager.reset_to_baseline()
     hybrid_retriever.dense_weight = hybrid_retriever.bm25_weight = hybrid_retriever.graph_weight = 1.0
     _reset_platform_state()
     yield
     hybrid_retriever.dense_weight = hybrid_retriever.bm25_weight = hybrid_retriever.graph_weight = 1.0
     _reset_platform_state()
+    index_manager.reset_to_baseline()
+    settings.knowledge_as_of = None
 
 
 def _reset_platform_state():

@@ -90,7 +90,7 @@ CRM (`crm_adapter`), BSS/catalogue (`bss_adapter`, `catalog_adapter`), OSS/servi
 |---|---|---|---|
 | AI-1 | LLM for NLU/response | partial | `src/llm` provider interface; default `mock` returns deterministic drafts. `OpenAICompatibleProvider` exists but was never run against a live model |
 | AI-2 | RAG with approved sources, chunking, metadata, citations | done | `data_engineering/ingestion_pipeline.py`, `rag/hybrid_retriever.py`; FAQ/policy documents added. Vector tier is TF-IDF and the default re-scorer is a deterministic heuristic (not neural); results and audit records name the re-scorer and index version; optional cross-encoder with safe fallback, tested with a stub only (`docs/RAG.md`, `test_rag_reranker`). No labelled relevance evaluation yet |
-| AI-3 | RAG update and deletion pipeline | partial | re-ingest from files; no delete/update API |
+| AI-3 | RAG update and deletion pipeline | done | `knowledge/lifecycle.py`, `api/routes/knowledge.py`, `docs/KNOWLEDGE_LIFECYCLE.md`: source registry, four-eyes propose/approve, effective-date selection, retire, delete with tombstone, off-line build with validation and atomic swap, rollback, stale/expiry alerts; `test_knowledge_lifecycle`. Registry is process-local (optional single-file persistence) until #5; no operator web page, API only |
 | AI-4 | Typed tool calling | done | gateway |
 | AI-5 | Conversation memory (short-term, subscriber-bound) | done | `core/conversation.py` |
 | AI-6 | Intent classification | done | `datascience/intent_classifier.py` (9 classes, lexical) |
@@ -140,7 +140,7 @@ Exclusions honoured: no autonomous network change; SIM swap/eSIM/porting need st
 | Deliverable | Status |
 |---|---|
 | 1–3 App, APIs, agents | done (sandbox) |
-| 4 RAG pipeline | partial (no delete API) |
+| 4 RAG pipeline | done (lifecycle API; no relevance evaluation set, see #8) |
 | 5 Tool contracts, adapters, mock docs | done (`docs/TSD.md`, `docs/API_CONTRACTS.md`) |
 | 6 Auth, consent, policy, approval | done |
 | 7 Five journeys + follow-ons | done (`tests/integration/test_journeys.py`) |

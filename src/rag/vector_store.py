@@ -12,18 +12,24 @@ logger = get_logger(__name__)
 class DenseVectorStore:
     """In-memory TF-IDF vector index (a stand-in for a managed vector database with semantic embeddings; no ANN structure, search is exact)."""
 
-    def __init__(self):
+    def __init__(self, chunks: Optional[List[KnowledgeChunk]] = None):
+        """``chunks=None`` loads the knowledge directory (startup default); a list builds an index from exactly those chunks (off-line build)."""
         self.chunks: List[KnowledgeChunk] = []
         self.vectorizer = TfidfVectorizer(ngram_range=(1, 2), max_features=1024, stop_words="english")
         self.embeddings: Optional[np.ndarray] = None
         self._is_indexed: bool = False
-        self.initialize_index()
+        self.initialize_index(chunks)
 
-    def initialize_index(self) -> None:
-        """Load chunks from ingestion pipeline and build the vector space representation."""
-        self.chunks = ingestion_pipeline.load_and_chunk_all()
+    def swap_from(self, other: "DenseVectorStore") -> None:
+        """Adopt a fully built index in one step (the caller holds the retrieval lock)."""
+        self.chunks, self.vectorizer, self.embeddings, self._is_indexed = other.chunks, other.vectorizer, other.embeddings, other._is_indexed
+
+    def initialize_index(self, chunks: Optional[List[KnowledgeChunk]] = None) -> None:
+        """Build the vector space representation from the given chunks (default: everything in the knowledge directory)."""
+        self.chunks = ingestion_pipeline.load_and_chunk_all() if chunks is None else list(chunks)
         if not self.chunks:
             logger.warning("No chunks available to index in dense vector store")
+            self.embeddings, self._is_indexed = None, False
             return
 
         corpus = [f"{c.title} {c.category} {c.content} {' '.join(c.keywords)}" for c in self.chunks]

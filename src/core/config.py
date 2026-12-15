@@ -70,6 +70,10 @@ class Settings(BaseSettings):
     # Thresholds & Limits (Strictly adhering to Architecture Spec)
     intent_confidence_threshold: float = 0.82  # tau_intent
     rag_relevance_threshold: float = 0.70      # tau_rag (calibrated for the heuristic re-scorer; recalibrate before enabling a cross-encoder)
+    knowledge_registry_path: str = ""          # JSON file for the knowledge-source registry; empty = in-memory only (lost on restart; single instance, see #5)
+    knowledge_review_interval_days: int = 90   # a source not reviewed within this period is reported stale
+    knowledge_expiry_warning_days: int = 30
+    knowledge_as_of: Optional[str] = None      # YYYY-MM-DD; freezes the knowledge clock. Tests only: never set in a real deployment
     rag_cross_encoder_model: Optional[str] = None   # e.g. a sentence-transformers CrossEncoder id; unset = deterministic heuristic re-scorer
     churn_risk_threshold: float = 0.75         # delta_churn
     frustration_velocity_threshold: float = -0.5  # d(sentiment)/dt below this triggers proactive handoff

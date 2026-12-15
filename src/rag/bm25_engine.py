@@ -13,7 +13,7 @@ logger = get_logger(__name__)
 class BM25Engine:
     """Okapi BM25 ranking algorithm optimized for exact keyword and acronym precision."""
 
-    def __init__(self, k1: float = 1.5, b: float = 0.75):
+    def __init__(self, k1: float = 1.5, b: float = 0.75, chunks: Optional[List[KnowledgeChunk]] = None):
         self.k1 = k1
         self.b = b
         self.chunks: List[KnowledgeChunk] = []
@@ -24,7 +24,14 @@ class BM25Engine:
         self.tokenized_docs: List[List[str]] = []
         self.term_counts: List[Counter] = []
         self._is_indexed: bool = False
-        self.initialize_index()
+        self.initialize_index(chunks)
+
+    _STATE = ("chunks", "doc_lengths", "avg_doc_len", "doc_freqs", "idf", "tokenized_docs", "term_counts", "_is_indexed")
+
+    def swap_from(self, other: "BM25Engine") -> None:
+        """Adopt a fully built index in one step (the caller holds the retrieval lock)."""
+        for name in self._STATE:
+            setattr(self, name, getattr(other, name))
 
     def tokenize(self, text: str) -> List[str]:
         """Telecom-adapted tokenization preserving error codes, hyphenated models, and plan codes."""
@@ -34,10 +41,12 @@ class BM25Engine:
         # separators that carry meaning (fast.telco.net, gw-ax6000, err_nw_attach_timeout_0x4f).
         return [t for t in (tok.strip(".-") for tok in raw_tokens) if t]
 
-    def initialize_index(self) -> None:
-        """Build BM25 term frequency, inverse document frequency, and document length matrices."""
-        self.chunks = ingestion_pipeline.load_and_chunk_all()
+    def initialize_index(self, chunks: Optional[List[KnowledgeChunk]] = None) -> None:
+        """Build BM25 term frequency, inverse document frequency, and document length matrices (default: the knowledge directory)."""
+        self.chunks = ingestion_pipeline.load_and_chunk_all() if chunks is None else list(chunks)
+        self.doc_freqs, self.idf = Counter(), {}
         if not self.chunks:
+            self.doc_lengths, self.avg_doc_len, self.tokenized_docs, self.term_counts, self._is_indexed = [], 0.0, [], [], False
             return
 
         self.tokenized_docs = [

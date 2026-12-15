@@ -36,6 +36,7 @@ P_POLICY_READ, P_POLICY_WRITE = "policy:read", "policy:write"
 P_AUDIT_READ, P_KPI_READ = "audit:read", "kpi:read"
 P_NETWORK_OPERATE, P_MLOPS_OPERATE, P_OUTAGE_NOTIFY = "network:operate", "mlops:operate", "outage:notify"
 P_SUBSCRIBERS_READ, P_OPERATORS_MANAGE, P_CHANNEL_INTEGRATE = "subscribers:read", "operators:manage", "channel:integrate"
+P_KNOWLEDGE_READ, P_KNOWLEDGE_PROPOSE, P_KNOWLEDGE_APPROVE, P_KNOWLEDGE_REFRESH = "knowledge:read", "knowledge:propose", "knowledge:approve", "knowledge:refresh"
 
 ROLE_PERMISSIONS: Dict[str, FrozenSet[str]] = {
     # takes over conversations; cannot decide approvals, change policy or read the audit trail
@@ -45,10 +46,14 @@ ROLE_PERMISSIONS: Dict[str, FrozenSet[str]] = {
     # edits policy and agent permissions; cannot approve customer actions
     "policy_admin": frozenset({P_POLICY_READ, P_POLICY_WRITE, P_KPI_READ, P_AUDIT_READ}),
     # read-only: audit, approvals, policy, KPIs. Cannot execute anything
-    "auditor": frozenset({P_AUDIT_READ, P_APPROVAL_READ, P_POLICY_READ, P_KPI_READ, P_QUEUE_READ}),
+    "auditor": frozenset({P_AUDIT_READ, P_APPROVAL_READ, P_POLICY_READ, P_KPI_READ, P_QUEUE_READ, P_KNOWLEDGE_READ}),
     # runs the platform (network, MLOps, operator access); cannot approve customer actions or edit policy
     "platform_admin": frozenset({P_NETWORK_OPERATE, P_MLOPS_OPERATE, P_OUTAGE_NOTIFY, P_SUBSCRIBERS_READ, P_OPERATORS_MANAGE, P_KPI_READ, P_QUEUE_READ,
-                                 P_AUDIT_READ, P_POLICY_READ}),
+                                 P_AUDIT_READ, P_POLICY_READ, P_KNOWLEDGE_READ, P_KNOWLEDGE_REFRESH}),
+    # proposes knowledge-source versions, retirements and deletions; cannot approve them (four-eyes) or change the live index
+    "knowledge_editor": frozenset({P_KNOWLEDGE_READ, P_KNOWLEDGE_PROPOSE}),
+    # approves/rejects knowledge changes, rolls the index back, records reviews and triggers refresh; cannot propose (a second person must)
+    "knowledge_approver": frozenset({P_KNOWLEDGE_READ, P_KNOWLEDGE_APPROVE, P_KNOWLEDGE_REFRESH, P_AUDIT_READ}),
     # server-to-server (telephony, contact-centre desktop back end)
     "integration": frozenset({P_CHANNEL_INTEGRATE}),
     # emergency shared key: no approvals, no policy changes, no customer data lists; every use is audited

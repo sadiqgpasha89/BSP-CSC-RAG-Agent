@@ -9,6 +9,12 @@ from src.core.logging import get_logger
 logger = get_logger(__name__)
 
 
+def blocked_plan_codes():
+    """Plan codes whose tariff source is no longer served. Imported lazily: the lifecycle module imports the other tiers."""
+    from src.knowledge.lifecycle import index_manager
+    return index_manager.blocked_plan_codes
+
+
 class GraphStoreRetriever:
     """Extracts relational topological insights from NetworkX Knowledge Graph as contextual chunks."""
 
@@ -60,6 +66,8 @@ class GraphStoreRetriever:
             )
 
             owner_plan = self.builder.tariff_owner(node_id)
+            if owner_plan and owner_plan in blocked_plan_codes():     # the plan's tariff source was retired, deleted or has not started
+                continue
             owner_is_legacy = bool(
                 owner_plan and self.builder.graph.nodes.get(f"PLAN:{owner_plan}", {}).get("is_legacy", False)
             )

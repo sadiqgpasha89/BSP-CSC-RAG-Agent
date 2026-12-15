@@ -23,6 +23,8 @@ class KnowledgeChunk(BaseModel):
     valid_to: Optional[str] = None
     is_legacy: bool = False
     keywords: List[str] = Field(default_factory=list)
+    source_id: Optional[str] = None          # knowledge-source registry entry that produced this chunk (None for synthetic graph chunks)
+    source_version: Optional[int] = None
 
     def matches(self, filters: Optional[Dict[str, Any]]) -> bool:
         """Evaluate deterministic pre-retrieval metadata filters against this chunk.
@@ -34,11 +36,23 @@ class KnowledgeChunk(BaseModel):
         if not filters:
             return True
         for key, expected in filters.items():
+            if key == "as_of":
+                # Validity window of the document. Grandfathered (legacy) terms stay valid for their subscribers by contract, so they are
+                # governed by the plan filter, not by their original dates.
+                if self.is_legacy:
+                    continue
+                if (self.valid_from and expected < self.valid_from) or (self.valid_to and expected > self.valid_to):
+                    return False
+                continue
             actual = getattr(self, key, None)
             if actual is None:
                 actual = self.raw_metadata.get(key)
             if key == "plan_code" and actual is None:
                 continue  # plan-agnostic chunk
+            if isinstance(actual, (list, tuple, set)):      # e.g. product_scope: matches when the filter value is one of them
+                if expected not in actual:
+                    return False
+                continue
             if actual != expected:
                 return False
         return True
@@ -72,6 +86,13 @@ class IngestionPipeline:
 
         logger.info("Ingestion pipeline completed", total_chunks=len(chunks))
         return chunks
+
+    def chunk_documents(self, docs: List[Dict[str, Any]], source_name: str = "") -> List[KnowledgeChunk]:
+        """Chunk an in-memory list of documents (used by the governed knowledge-source lifecycle)."""
+        out: List[KnowledgeChunk] = []
+        for doc in docs:
+            out.extend(self._process_document(doc, source_name))
+        return out
 
     def _process_document(self, doc: Dict[str, Any], source_filename: str) -> List[KnowledgeChunk]:
         """Convert a document into one or more semantically intact chunks with temporal & contractual metadata."""

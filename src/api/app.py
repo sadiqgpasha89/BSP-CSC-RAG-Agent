@@ -8,7 +8,7 @@ from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from src.api.routes import admin, approvals, auth, channels, chat, hitl, metrics, mlops, network, rag
+from src.api.routes import admin, approvals, auth, channels, chat, hitl, knowledge, metrics, mlops, network, rag
 from src.core.config import settings
 from src.core.logging import configure_logging, get_logger
 
@@ -53,6 +53,7 @@ app.include_router(auth.router, prefix=API_V1_PREFIX)
 app.include_router(approvals.router, prefix=API_V1_PREFIX)
 app.include_router(channels.router, prefix=API_V1_PREFIX)
 app.include_router(admin.router, prefix=API_V1_PREFIX)
+app.include_router(knowledge.router, prefix=API_V1_PREFIX)
 
 
 @app.exception_handler(Exception)
@@ -77,6 +78,7 @@ async def serve_customer_chat(request: Request):
 @app.get(f"{API_V1_PREFIX}/health")
 def health_check():
     """System health and readiness probe, reflecting actual configuration and loaded assets."""
+    from src.knowledge.lifecycle import index_manager
     from src.rag.bm25_engine import bm25_engine
     from src.rag.vector_store import vector_store
 
@@ -91,4 +93,8 @@ def health_check():
         "cpni_enclave_status": "ACTIVE" if settings.cpni_enclave_enabled else "DISABLED",
         "knowledge_base_indexed": knowledge_ready,
         "indexed_chunks": len(vector_store.chunks),
+        "knowledge_index": index_manager.index_id,
+        "knowledge_stale_sources": index_manager.stale_report()["count"],
+        "knowledge_last_activation_error": index_manager.last_activation_error,
+        "knowledge_clock_overridden": bool(settings.knowledge_as_of),
     }

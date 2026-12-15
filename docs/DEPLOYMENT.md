@@ -99,6 +99,11 @@ Follow Google's current guide for the exact commands; they change over time.
 
 Logs: Cloud Logging (structured JSON from structlog). Use the `trace_id` from a reply with `/api/v1/admin/audit?correlation_id=`.
 
+## Knowledge sources
+
+Set `KNOWLEDGE_REGISTRY_PATH` to a writable file on a durable volume to keep approved knowledge changes across restarts (single instance only; see
+`docs/KNOWLEDGE_LIFECYCLE.md`). Without it, changes are lost on restart. Schedule a daily `POST /admin/knowledge/index/refresh`. Never set `KNOWLEDGE_AS_OF`.
+
 ## Before any real traffic
 
 These are open items from `IMPLEMENTATION_STATUS.md`, not optional for production:
