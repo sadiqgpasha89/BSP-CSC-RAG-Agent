@@ -111,7 +111,8 @@ def parse_whatsapp(payload: Dict[str, Any]) -> List[InboundMessage]:
 def parse_voice(payload: Dict[str, Any]) -> InboundMessage:
     """Speech-to-text result from the telephony layer (ASR runs upstream; the transcript goes through the same pipeline)."""
     return InboundMessage(channel="voice", subscriber_id=payload["subscriber_id"], session_id=payload.get("call_id", "call-unknown"),
-                          text=payload["transcript"][:1000], is_audio=True, language_hint=payload.get("language"))
+                          text=payload["transcript"][:1000], is_audio=True, language_hint=payload.get("language"),
+                          session_token=payload.get("session_token"))
 
 
 def parse_contact_centre(payload: Dict[str, Any]) -> InboundMessage:

@@ -1,6 +1,6 @@
 # API Contracts
 
-Base path `/api/v1`. Interactive schema is served by FastAPI at `/docs` and `/openapi.json` when the app is running. This page summarises intent, auth and semantics. **Operator** endpoints require the `X-API-Key` header outside development (`ADMIN_API_KEY`). **Customer** endpoints require a `session_token` from `/auth/login` outside development. Everything is backed by sandbox adapters.
+Base path `/api/v1`. Interactive schema is served by FastAPI at `/docs` and `/openapi.json` when the app is running. This page summarises intent, auth and semantics. **Operator** endpoints require the `X-API-Key` header outside development (`ADMIN_API_KEY`). **Customer** endpoints (`/chat/*`, and the voice and contact-centre channels) require, outside development, a valid, unexpired, correctly signed login token for the *same* subscriber the request names, sent as `Authorization: Bearer <token>` or in `session_token`: missing/invalid/expired/future-dated token = 401, another subscriber's token = 403 (same text whether or not the subscriber exists). The body's `subscriber_id` is a claim, never proof. A session without a token is `unauthenticated` and holds no scopes; only `/auth/login` issues `basic_pin`, and only a verified OTP step-up raises it to MFA. `/auth/login` and `/chat/*` are rate-limited per client (`LOGIN_RATE_PER_MIN`, `CHAT_RATE_PER_MIN`; 429 with `Retry-After`; per instance until durable shared state exists). Everything is backed by sandbox adapters.
 
 ## Customer
 
@@ -24,8 +24,8 @@ Client rules: show `pending_action.summary` with Confirm/Cancel; show a code inp
 | Method | Path | Notes |
 |---|---|---|
 | GET | `/channels/whatsapp` | Meta webhook verification (`hub.mode`, `hub.verify_token`, `hub.challenge`); compares to `WHATSAPP_VERIFY_TOKEN`. |
-| POST | `/channels/whatsapp` | Verifies `X-Hub-Signature-256` with `WHATSAPP_APP_SECRET`; outside development a missing secret refuses all traffic. Returns replies per message. The sender's number maps to a subscriber but only gives `basic_pin`-level trust; step-up still applies. |
-| POST | `/channels/voice` | Body: `InboundMessage` (`channel, subscriber_id, session_id, text, is_audio, language_hint, session_token`). Text is assumed to come from an external STT; reply text is short and markup-free for TTS. |
+| POST | `/channels/whatsapp` | Verifies `X-Hub-Signature-256` with `WHATSAPP_APP_SECRET`; outside development a missing secret refuses all traffic. Returns replies per message. The sender's number maps to a subscriber but is only a claim: the session is `unauthenticated` until a linked sign-in exists for this channel (not built), so account data is not served over WhatsApp today. |
+| POST | `/channels/voice` | Operator `X-API-Key` plus the customer's `session_token` in the payload. Body: `InboundMessage` (`channel, subscriber_id, session_id, text, is_audio, language_hint, session_token`). Text is assumed to come from an external STT; reply text is short and markup-free for TTS. |
 | POST | `/channels/contact-centre` | Same shape; for agent-assisted or IVR-fed sessions. |
 
 `OutboundMessage`: `channel, session_id, text, buttons[], pending_action_id?, handover_id?, escalated, language, meta{trace_id, requires_step_up}`.

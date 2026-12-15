@@ -110,8 +110,8 @@ def test_chat_session_token_elevates_assurance_in_production(test_client, monkey
     denied = test_client.post(
         "/api/v1/chat/message",
         json={"subscriber_id": sub, "session_id": "hardening-esim-denied", "message": "I need an eSIM profile QR code for my new phone."},
-    ).json()
-    assert "SM-DP+" not in denied["final_response"]
+    )
+    assert denied.status_code == 401 and "SM-DP+" not in denied.text
 
     token = security_service.generate_session_token(sub, "+1-415-555-0466", "authenticated_mfa")
 

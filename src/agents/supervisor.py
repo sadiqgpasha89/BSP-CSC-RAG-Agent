@@ -5,6 +5,7 @@ import time
 import uuid
 from typing import Any, Dict, List, Optional, Tuple
 from pydantic import BaseModel, Field
+from src.core.audit import audit_log
 from src.core.config import settings
 from src.core.logging import bind_trace_context, clear_trace_context, get_logger
 from src.core.hybrid_router import hybrid_router
@@ -219,6 +220,15 @@ class SupervisorAgent:
             state.blackboard["language"] = conv.language
         elif lang_res.confidence > 0 and not lang_res.supported:
             state.blackboard["unsupported_language"] = lang_res.language
+
+        # Fail closed: outside development a turn with no valid, subscriber-bound login token runs nothing (no agents, no tools, no
+        # confirmations, no profile data in the reply). The API rejects such requests earlier; this covers channel paths that reach us directly.
+        if not settings.is_development and auth_context.auth_level == "unauthenticated":
+            msg = i18n.render("auth_required", conv.language)
+            conv.add_turn("user", state.sanitized_utterance, language=conv.language)
+            conv.add_turn("assistant", msg, language=conv.language)
+            audit_log.append("IDENTITY_CHECK", trace_id, "turn", "DENIED_UNAUTHENTICATED", session_id=sess_id, subscriber_id=canonical_id)
+            return self._finalize_response(state, msg, start_time, conv=conv)
 
         if conv.handed_over and conv.handover_state in ("PENDING", "ACTIVE"):
             conv.add_turn("user", state.sanitized_utterance, language=conv.language)
