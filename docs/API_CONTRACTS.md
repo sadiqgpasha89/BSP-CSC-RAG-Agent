@@ -50,6 +50,7 @@ Client rules: show `pending_action.summary` with Confirm/Cancel; show a code inp
 | GET | `/admin/i18n/coverage` | Message-catalogue coverage per language. |
 | POST | `/admin/outage/restore` | `{alarm_id}` → notify subscribed customers (consent-aware). Returns count. |
 | GET | `/chat/subscribers` | Demo subscribers list. |
+| * | `/admin/knowledge/...` | Knowledge-source lifecycle (propose, approve, retire, delete, rollback, refresh, stale report). Endpoints and rules: `docs/KNOWLEDGE_LIFECYCLE.md`. Roles `knowledge_editor`, `knowledge_approver`. |
 
 ## Platform (pre-existing, retained)
 

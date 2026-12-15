@@ -15,6 +15,7 @@ from typing import Dict, List, Any, Optional, Protocol, Tuple
 from pydantic import BaseModel, Field
 from src.core.config import settings
 from src.data_engineering.ingestion_pipeline import KnowledgeChunk
+from src.knowledge.lifecycle import index_manager, today as knowledge_today
 from src.rag.vector_store import vector_store
 from src.rag.bm25_engine import bm25_engine
 from src.rag.graph_store import graph_retriever
@@ -139,15 +140,20 @@ class HybridRetriever:
         query: str,
         subscriber_plan_code: Optional[str] = None,
         top_k: int = 5,
+        metadata_filters: Optional[Dict[str, Any]] = None,
     ) -> List[RetrievalResult]:
-        """Execute 4-tier hybrid retrieval with temporal contract isolation."""
-        # 1. Temporal Metadata Filtering
-        filters = temporal_filter_engine.build_filters(subscriber_plan_code=subscriber_plan_code, query=query)
+        """Execute 4-tier hybrid retrieval with temporal contract isolation. ``metadata_filters`` (language, jurisdiction, product_scope ...) narrow further."""
+        index_manager.ensure_current()
+        # 1. Temporal Metadata Filtering: contract/plan isolation plus the document's own validity window as of the knowledge clock
+        filters = dict(temporal_filter_engine.build_filters(subscriber_plan_code=subscriber_plan_code, query=query) or {})
+        filters.update(metadata_filters or {})
+        filters["as_of"] = knowledge_today().isoformat()
 
-        # 2. Parallel Tier Retrievals
-        dense_results = vector_store.search(query=query, top_k=15, metadata_filters=filters)
-        bm25_results = bm25_engine.search(query=query, top_k=15, metadata_filters=filters)
-        graph_results = graph_retriever.search_relational_context(query=query, top_k=5, metadata_filters=filters)
+        # 2. Tier retrievals, read against one consistent index (an activation swaps all tiers under the same lock)
+        with index_manager.read_lock():
+            dense_results = vector_store.search(query=query, top_k=15, metadata_filters=filters)
+            bm25_results = bm25_engine.search(query=query, top_k=15, metadata_filters=filters)
+            graph_results = graph_retriever.search_relational_context(query=query, top_k=5, metadata_filters=filters)
 
         # 3. Reciprocal Rank Fusion (RRF)
         # RRF(d) = sum( weight_m / (k + rank_m(d)) )

@@ -16,7 +16,9 @@ operator or actor field**: a name sent there is ignored and never recorded.
 | `supervisor` | all of care_agent; approve/reject human-approval actions; read policy, KPIs; send outage notices | change policy |
 | `policy_admin` | change policy and agent permissions; read policy, KPIs, audit | approve customer actions |
 | `auditor` | read audit (and verify the chain), approvals, policy, KPIs, queue | execute anything |
-| `platform_admin` | network and MLOps operations, subscriber list, revoke/reinstate operators, read audit/policy | approve customer actions, change policy |
+| `platform_admin` | network and MLOps operations, subscriber list, revoke/reinstate operators, read audit/policy, read knowledge sources, trigger knowledge refresh | approve customer actions, change policy |
+| `knowledge_editor` | read and propose knowledge sources, versions, retirements, deletions | approve them, change the live index |
+| `knowledge_approver` | approve/reject knowledge changes, roll the index back, record reviews, trigger refresh | propose changes |
 | `integration` | channel integrations (voice, contact-centre back ends) | everything else |
 | `break_glass` (shared `ADMIN_API_KEY`) | queue, network/MLOps, audit read, operator revocation, channels | approvals, policy changes |
 
