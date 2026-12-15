@@ -51,7 +51,7 @@ Vercel could host a static front end later, with the API on Cloud Run, but that 
 
 ## What gets deployed
 
-The sandbox build: mock enterprise systems and demo subscribers with a sandbox PIN printed on the page. **It is not for real customers.** `deploy.sh` sets `ENVIRONMENT=staging`, which makes the app require `SECRET_KEY` and `ADMIN_API_KEY` and puts the operator endpoints (approvals, policy, audit, KPIs, handover queue) behind the `X-API-Key` header, so a public URL does not expose an open console. The customer page `/customer` works without the operator key; customer API calls need the login token.
+The sandbox build: mock enterprise systems and demo subscribers with a sandbox PIN printed on the page. **It is not for real customers.** `deploy.sh` sets `ENVIRONMENT=staging`, which makes the app require `SECRET_KEY` and `ADMIN_API_KEY` and puts the operator endpoints (approvals, policy, audit, KPIs, handover queue) behind operator credentials (named bearer tokens by role; the shared `X-API-Key` is a narrow break-glass key, see OPERATOR_IDENTITY.md), so a public URL does not expose an open console. The customer page `/customer` works without the operator key; customer API calls need the login token.
 
 Notes for `staging`:
 - The operator console's built-in chat tab sends no session token, so outside development it runs at the lowest assurance level. Use `/customer` for end-to-end chat.

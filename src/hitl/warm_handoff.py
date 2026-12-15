@@ -30,6 +30,7 @@ class WarmHandoffManifest(BaseModel):
     suggested_next_action: str = ""
     language: str = "en"
     claimed_by: Optional[str] = None
+    resolved_by: Optional[str] = None
     claimed_at: Optional[float] = None
     awaiting_approval: List[Dict[str, Any]] = Field(default_factory=list)
     messages: List[Dict[str, Any]] = Field(default_factory=list)   # human<->customer messages after takeover
@@ -136,6 +137,11 @@ class WarmHandoffManager:
         with self._lock:
             return next((m for m in self.queue if m.escalation_id == escalation_id), None)
 
+    def handlers_for_session(self, session_id: str) -> set:
+        """Operators who claimed (and so spoke to the customer in) this session: they cannot approve the customer's high-risk actions."""
+        with self._lock:
+            return {m.claimed_by for m in self.queue if m.session_id == session_id and m.claimed_by}
+
     def claim(self, escalation_id: str, operator: str) -> Optional[WarmHandoffManifest]:
         from src.core.conversation import conversation_store
         with self._lock:
@@ -178,7 +184,7 @@ class WarmHandoffManager:
         with self._lock:
             return sorted((m for m in self.queue if m.status in ("PENDING", "ACTIVE")), key=lambda m: (m.priority, m.created_at))
 
-    def resolve_escalation(self, escalation_id: str, human_notes: str) -> Optional[WarmHandoffManifest]:
+    def resolve_escalation(self, escalation_id: str, human_notes: str, resolved_by: Optional[str] = None) -> Optional[WarmHandoffManifest]:
         """Mark an escalation as resolved by human agent, persisting the audit notes.
 
         Returns None when the id is unknown; raises ``EscalationAlreadyResolvedError`` on a double resolution.
@@ -192,6 +198,7 @@ class WarmHandoffManager:
                     m.status = "RESOLVED_BY_HUMAN"
                     m.resolution_notes = human_notes
                     m.resolved_at = time.time()
+                    m.resolved_by = resolved_by
                     from src.core.conversation import conversation_store
                     conv = conversation_store.get(m.session_id)
                     if conv is not None:

@@ -182,7 +182,7 @@ class PolicyEngine:
         return decide(Effect.ALLOW, "All policy conditions satisfied.")
 
     # ------------------------------------------------------------------- admin
-    def update_action(self, action: str, patch: Dict[str, Any], actor: str) -> Dict[str, Any]:
+    def update_action(self, action: str, patch: Dict[str, Any], actor: str, principal: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
         """Apply an admin edit to one action rule, refusing any change that would relax a protected guard rail."""
         with self._lock:
             rules = self._pack.setdefault("actions", {})
@@ -204,11 +204,11 @@ class PolicyEngine:
             self._pack["version"] = f"{self._baseline.get('version', '0')}+admin.{int(time.time())}"
         audit_log.append(
             "POLICY_CHANGE", correlation_id=f"admin-{int(time.time())}", action=f"update:{action}", outcome="APPLIED",
-            actor=actor, details={"before": before, "after": candidate, "version": self.version},
+            actor=actor, details={"before": before, "after": candidate, "version": self.version, "principal": principal or {}},
         )
         return candidate
 
-    def set_agent_permissions(self, agent: str, actions: List[str], actor: str) -> List[str]:
+    def set_agent_permissions(self, agent: str, actions: List[str], actor: str, principal: Optional[Dict[str, Any]] = None) -> List[str]:
         with self._lock:
             known = set(self._pack.get("actions", {}))
             unknown = [a for a in actions if a not in known]
@@ -220,7 +220,7 @@ class PolicyEngine:
             before = self._pack.setdefault("agent_permissions", {}).get(agent, [])
             self._pack["agent_permissions"][agent] = list(actions)
         audit_log.append("POLICY_CHANGE", correlation_id=f"admin-{int(time.time())}", action=f"agent_permissions:{agent}",
-                         outcome="APPLIED", actor=actor, details={"before": before, "after": actions})
+                         outcome="APPLIED", actor=actor, details={"before": before, "after": actions, "principal": principal or {}})
         return list(actions)
 
     def reset_to_baseline(self) -> None:

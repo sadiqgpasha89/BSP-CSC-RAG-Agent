@@ -701,7 +701,7 @@ class ToolGateway:
             self._audit(ctx, act.tool, "CONFIRMATION", "CANCELLED_BY_CUSTOMER", {"action_id": action_id})
         return self._result(ctx, act.tool, ToolStatus.OK, started, message="Cancelled.", pending_action_id=action_id)
 
-    def approve(self, action_id: str, operator: str, approve: bool = True, note: str = "") -> ToolResult:
+    def approve(self, action_id: str, operator: str, approve: bool = True, note: str = "", principal: Optional[Dict[str, Any]] = None) -> ToolResult:
         """Operator path for human-approval actions (SIM/eSIM/port, over-limit credits). Never reachable from an agent."""
         started = time.perf_counter()
         act = pending_actions.get(action_id)
@@ -712,12 +712,13 @@ class ToolGateway:
                           step_up_verified=act.step_up_satisfied)
         if not approve:
             act.status = ActionStatus.REJECTED
-            self._audit(ctx, act.tool, "CONFIRMATION", "REJECTED_BY_OPERATOR", {"action_id": action_id, "operator": operator, "note": note})
+            self._audit(ctx, act.tool, "CONFIRMATION", "REJECTED_BY_OPERATOR", {"action_id": action_id, "operator": operator, "note": note, "principal": principal or {}})
             return self._result(ctx, act.tool, ToolStatus.DENIED, started, error_code="REJECTED", message="Rejected by operator.", pending_action_id=action_id)
         spec = self.registry[act.tool]
         args = spec.args_model.model_validate(act.args)
         decision = policy_engine.evaluate(self._policy_request(ctx, spec, args, confirmed=True, human_approved_by=operator, step_up_satisfied=act.step_up_satisfied))
-        self._audit(ctx, act.tool, "POLICY_DECISION", decision.effect.value, {"phase": "approve", "operator": operator, "reasons": decision.reasons})
+        self._audit(ctx, act.tool, "POLICY_DECISION", decision.effect.value, {"phase": "approve", "operator": operator, "reasons": decision.reasons, "principal": principal or {},
+                                                                              "action_id": action_id, "args_hash": act.args_hash, "summary": act.summary})
         if not decision.allowed:
             act.status = ActionStatus.REJECTED
             return self._result(ctx, act.tool, ToolStatus.DENIED, started, error_code="POLICY", message=decision.reasons[0], policy_reasons=decision.reasons)
