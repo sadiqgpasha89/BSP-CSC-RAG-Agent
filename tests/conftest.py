@@ -14,6 +14,8 @@ def _reset_shared_global_state():
 
     settings.knowledge_as_of = "2026-12-15"        # frozen knowledge clock: the 2026 tariffs are valid until 2026-12-31, tests must not depend on today's date
     index_manager.reset_to_baseline()
+    from src.llm.phrasing import llm_control
+    llm_control.reset()
     hybrid_retriever.dense_weight = hybrid_retriever.bm25_weight = hybrid_retriever.graph_weight = 1.0
     _reset_platform_state()
     yield
